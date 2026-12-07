@@ -1,0 +1,84 @@
+import { AlertTriangle, CloudRain, CloudSnow, Thermometer, Wind } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { RISK_COLORS } from "@/lib/risk";
+import { formatEta } from "@/lib/utils";
+import type { RouteOption } from "@/types/trip";
+
+interface CheckpointTimelineProps {
+  route: RouteOption | undefined;
+}
+
+export function CheckpointTimeline({ route }: CheckpointTimelineProps) {
+  if (!route) return null;
+
+  return (
+    <div className="space-y-2.5">
+      {route.checkpoints.map((cp) => {
+        const riskStyle = RISK_COLORS[cp.risk.score] ?? RISK_COLORS[0];
+        return (
+          <div
+            key={cp.index}
+            className="rounded-xl border border-slate-200 bg-white/80 p-3 text-xs shadow-xs transition-all hover:border-slate-300 dark:border-slate-800/80 dark:bg-slate-950/60 dark:hover:border-slate-700"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono font-semibold text-slate-800 dark:bg-slate-800 dark:text-slate-200">
+                  Mi {cp.distance_miles}
+                </span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {formatEta(cp.eta)}
+                </span>
+              </div>
+              <Badge className={riskStyle.badge}>{cp.risk.label}</Badge>
+            </div>
+
+            <div className="mt-2.5 grid grid-cols-4 gap-1.5 font-mono text-[11px]">
+              <div className="rounded-lg border border-sky-200/80 bg-sky-50/70 px-2 py-1.5 dark:border-sky-500/20 dark:bg-sky-950/35">
+                <div className="flex items-center gap-1 text-[10px] font-sans text-sky-700 dark:text-sky-300">
+                  <Wind className="h-3 w-3" /> Wind
+                </div>
+                <div className="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
+                  {cp.weather.wind_mph} <span className="text-[9px] font-normal opacity-75">mph</span>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-blue-200/80 bg-blue-50/70 px-2 py-1.5 dark:border-blue-500/20 dark:bg-blue-950/35">
+                <div className="flex items-center gap-1 text-[10px] font-sans text-blue-700 dark:text-blue-300">
+                  <CloudRain className="h-3 w-3" /> Rain
+                </div>
+                <div className="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
+                  {cp.weather.rain_in_hr} <span className="text-[9px] font-normal opacity-75">in</span>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-indigo-200/80 bg-indigo-50/70 px-2 py-1.5 dark:border-indigo-500/20 dark:bg-indigo-950/35">
+                <div className="flex items-center gap-1 text-[10px] font-sans text-indigo-700 dark:text-indigo-300">
+                  <CloudSnow className="h-3 w-3" /> Snow
+                </div>
+                <div className="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
+                  {cp.weather.snow_in_hr} <span className="text-[9px] font-normal opacity-75">in</span>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-2 py-1.5 dark:border-amber-500/20 dark:bg-amber-950/35">
+                <div className="flex items-center gap-1 text-[10px] font-sans text-amber-700 dark:text-amber-300">
+                  <Thermometer className="h-3 w-3" /> Temp
+                </div>
+                <div className="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
+                  {cp.weather.temperature_f ?? "—"}°F
+                </div>
+              </div>
+            </div>
+
+            {cp.risk.load_escalated && (
+              <div className="mt-2 flex items-start gap-1.5 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-[11px] text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+                <span>{cp.risk.reasons[cp.risk.reasons.length - 1]}</span>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
