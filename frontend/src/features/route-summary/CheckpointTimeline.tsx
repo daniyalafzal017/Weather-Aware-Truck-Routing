@@ -1,15 +1,26 @@
 import { AlertTriangle, CloudRain, CloudSnow, Thermometer, Wind } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { RISK_COLORS } from "@/lib/risk";
+import {
+  convertDistance,
+  convertPrecip,
+  convertWind,
+  formatTemp,
+  type UnitPreferences,
+} from "@/lib/units";
 import { formatEta } from "@/lib/utils";
 import type { RouteOption } from "@/types/trip";
 
 interface CheckpointTimelineProps {
   route: RouteOption | undefined;
+  units: UnitPreferences;
 }
 
-export function CheckpointTimeline({ route }: CheckpointTimelineProps) {
+export function CheckpointTimeline({ route, units }: CheckpointTimelineProps) {
   if (!route) return null;
+  const distLabel = units.distance === "km" ? "Km" : "Mi";
+  const windLabel = units.wind === "kmh" ? "km/h" : "mph";
+  const precipLabel = units.precip === "mm" ? "mm" : "in";
 
   return (
     <div className="space-y-2.5">
@@ -23,7 +34,7 @@ export function CheckpointTimeline({ route }: CheckpointTimelineProps) {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono font-semibold text-slate-800 dark:bg-slate-800 dark:text-slate-200">
-                  Mi {cp.distance_miles}
+                  {distLabel} {convertDistance(cp.distance_miles, units.distance)}
                 </span>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400">
                   {formatEta(cp.eta)}
@@ -38,7 +49,8 @@ export function CheckpointTimeline({ route }: CheckpointTimelineProps) {
                   <Wind className="h-3 w-3" /> Wind
                 </div>
                 <div className="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
-                  {cp.weather.wind_mph} <span className="text-[9px] font-normal opacity-75">mph</span>
+                  {convertWind(cp.weather.wind_mph, units.wind)}{" "}
+                  <span className="text-[9px] font-normal opacity-75">{windLabel}</span>
                 </div>
               </div>
 
@@ -47,7 +59,8 @@ export function CheckpointTimeline({ route }: CheckpointTimelineProps) {
                   <CloudRain className="h-3 w-3" /> Rain
                 </div>
                 <div className="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
-                  {cp.weather.rain_in_hr} <span className="text-[9px] font-normal opacity-75">in</span>
+                  {convertPrecip(cp.weather.rain_in_hr, units.precip)}{" "}
+                  <span className="text-[9px] font-normal opacity-75">{precipLabel}</span>
                 </div>
               </div>
 
@@ -56,7 +69,8 @@ export function CheckpointTimeline({ route }: CheckpointTimelineProps) {
                   <CloudSnow className="h-3 w-3" /> Snow
                 </div>
                 <div className="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
-                  {cp.weather.snow_in_hr} <span className="text-[9px] font-normal opacity-75">in</span>
+                  {convertPrecip(cp.weather.snow_in_hr, units.precip)}{" "}
+                  <span className="text-[9px] font-normal opacity-75">{precipLabel}</span>
                 </div>
               </div>
 
@@ -65,7 +79,7 @@ export function CheckpointTimeline({ route }: CheckpointTimelineProps) {
                   <Thermometer className="h-3 w-3" /> Temp
                 </div>
                 <div className="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
-                  {cp.weather.temperature_f ?? "—"}°F
+                  {formatTemp(cp.weather.temperature_f, units.temp)}
                 </div>
               </div>
             </div>

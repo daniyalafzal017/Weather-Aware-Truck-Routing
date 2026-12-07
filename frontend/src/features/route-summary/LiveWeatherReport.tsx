@@ -1,12 +1,15 @@
 import { CloudRain, CloudSnow, Droplets, Radio, Wind } from "lucide-react";
+import { convertPrecip, formatTemp, formatWind, type UnitPreferences } from "@/lib/units";
 import type { LiveWeatherPoint } from "@/types/trip";
 
 interface LiveWeatherReportProps {
   points: LiveWeatherPoint[] | undefined;
+  units: UnitPreferences;
 }
 
-export function LiveWeatherReport({ points }: LiveWeatherReportProps) {
+export function LiveWeatherReport({ points, units }: LiveWeatherReportProps) {
   if (!points || !points.length) return null;
+  const precipUnit = units.precip === "mm" ? "mm" : "in";
 
   return (
     <div className="mb-3 rounded-xl border border-neutral-200/90 bg-neutral-50/80 p-3 dark:border-neutral-800 dark:bg-[#141518]">
@@ -31,7 +34,7 @@ export function LiveWeatherReport({ points }: LiveWeatherReportProps) {
                 {pt.location}
               </span>
               <span className="shrink-0 font-mono text-sm font-bold text-orange-600 dark:text-orange-400">
-                {pt.temperature_f}°F
+                {formatTemp(pt.temperature_f, units.temp)}
               </span>
             </div>
 
@@ -42,7 +45,7 @@ export function LiveWeatherReport({ points }: LiveWeatherReportProps) {
             <div className="mt-2 grid grid-cols-4 gap-1 font-mono text-[10px] text-neutral-600 dark:text-neutral-300">
               <div className="flex items-center gap-1">
                 <Wind className="h-3 w-3 text-sky-500" />
-                {pt.wind_mph} mph
+                {formatWind(pt.wind_mph, units.wind)}
               </div>
               <div className="flex items-center gap-1">
                 <Droplets className="h-3 w-3 text-cyan-500" />
@@ -50,11 +53,11 @@ export function LiveWeatherReport({ points }: LiveWeatherReportProps) {
               </div>
               <div className="flex items-center gap-1">
                 <CloudRain className="h-3 w-3 text-blue-500" />
-                {pt.rain_in_hr} in
+                {convertPrecip(pt.rain_in_hr, units.precip)} {precipUnit}
               </div>
               <div className="flex items-center gap-1">
                 <CloudSnow className="h-3 w-3 text-indigo-400" />
-                {pt.snow_in_hr} in
+                {convertPrecip(pt.snow_in_hr, units.precip)} {precipUnit}
               </div>
             </div>
           </div>

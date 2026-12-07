@@ -6,6 +6,7 @@ import {
   MapPin,
   Moon,
   Route as RouteIcon,
+  Settings2,
   ShieldCheck,
   Sun,
   Truck,
@@ -22,7 +23,10 @@ import { CheckpointTimeline } from "@/features/route-summary/CheckpointTimeline"
 import { RiskRulesCard } from "@/features/route-summary/RiskRulesCard";
 import { WeatherConditionCards } from "@/features/route-summary/WeatherConditionCards";
 import { LiveWeatherReport } from "@/features/route-summary/LiveWeatherReport";
+import { UnitSettingsModal } from "@/features/settings/UnitSettingsModal";
 import { analyzeTrip } from "@/lib/api";
+import { RISK_COLORS } from "@/lib/risk";
+import { formatDistance, formatTemp, loadUnits, type UnitPreferences } from "@/lib/units";
 import { formatDuration, formatEta } from "@/lib/utils";
 import type { HeatmapMetric, TripAnalyzeRequest, TripAnalyzeResponse } from "@/types/trip";
 
@@ -34,6 +38,8 @@ export function App() {
     const saved = localStorage.getItem("routeshield-theme");
     return saved === "light" ? "light" : "dark";
   });
+  const [units, setUnits] = useState<UnitPreferences>(() => loadUnits());
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const [activeTab, setActiveTab] = useState("routes");
   const [loading, setLoading] = useState(false);
@@ -48,6 +54,10 @@ export function App() {
     root.classList.toggle("dark", theme === "dark");
     localStorage.setItem("routeshield-theme", theme);
   }, [theme]);
+
+  useEffect(() => {
+    localStorage.setItem("routeshield-units", JSON.stringify(units));
+  }, [units]);
 
   const toggleTheme = () => setTheme((t) => (t === "light" ? "dark" : "light"));
 
@@ -133,6 +143,20 @@ export function App() {
               type="button"
               variant="outline"
               size="sm"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Open unit settings"
+              className="gap-1.5"
+            >
+              <Settings2 className="h-3.5 w-3.5 text-orange-500" />
+              <span className="hidden sm:inline">
+                Units ({units.temp === "C" ? "°C" : "°F"}/{units.distance})
+              </span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
               onClick={toggleTheme}
               aria-label="Toggle light or dark theme"
               className="gap-1.5"
@@ -151,6 +175,41 @@ export function App() {
             </Button>
           </div>
         </div>
+
+        {/* Interval Stops & Temperature Strip */}
+        {tripData && selectedRoute && (
+          <div className="mx-auto mt-2 flex max-w-[1840px] items-center gap-2 border-t border-neutral-200/70 pt-2 dark:border-neutral-800/80">
+            <span className="shrink-0 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+              Stops ({formatDistance(tripData.trip.sample_interval_miles, units.distance)}):
+            </span>
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {selectedRoute.checkpoints.map((cp) => {
+                const riskColor = RISK_COLORS[cp.risk.score]?.hex ?? "#10b981";
+                return (
+                  <button
+                    key={cp.index}
+                    type="button"
+                    onClick={() => setActiveTab("checkpoints")}
+                    title={`ETA ${formatEta(cp.eta)} • ${cp.risk.label}`}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-0.5 font-mono text-[11px] text-neutral-700 transition-colors hover:border-orange-500/50 hover:text-orange-600 dark:border-neutral-800 dark:bg-[#1e2024] dark:text-neutral-200 dark:hover:border-orange-500/50 dark:hover:text-orange-300 cursor-pointer"
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: riskColor }}
+                    />
+                    <span className="font-semibold">
+                      {formatDistance(cp.distance_miles, units.distance)}
+                    </span>
+                    <span className="text-neutral-400">•</span>
+                    <span className="font-bold text-orange-600 dark:text-orange-400">
+                      {formatTemp(cp.weather.temperature_f, units.temp)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </header>
 
       {/* Main Responsive Workspace with Left Icon Rail */}
@@ -204,6 +263,14 @@ export function App() {
               <ShieldCheck className="h-4 w-4" />
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            title="Units & Settings"
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white cursor-pointer"
+          >
+            <Settings2 className="h-4 w-4" />
+          </button>
         </nav>
 
         {/* Left Control & Analysis Sidebar */}
@@ -256,7 +323,7 @@ export function App() {
                             {selectedRoute.name}
                           </div>
                           <div className="mt-1 flex items-center gap-3 font-mono text-xs text-neutral-600 dark:text-neutral-300">
-                            <span>{selectedRoute.distance_miles} mi</span>
+                            <span>{formatDistance(selectedRoute.distance_miles, units.distance)}</span>
                             <span>•</span>
                             <span>{formatDuration(selectedRoute.duration_minutes)}</span>
                             <span>•</span>
@@ -264,12 +331,13 @@ export function App() {
                           </div>
                         </div>
                       )}
-                      <WeatherConditionCards route={selectedRoute} />
-                      <LiveWeatherReport points={tripData.live_weather} />
+                      <WeatherConditionCards route={selectedRoute} units={units} />
+                      <LiveWeatherReport points={tripData.live_weather} units={units} />
                       <RouteComparisonList
                         routes={tripData.routes}
                         selectedRouteId={selectedRoute?.route_id ?? null}
                         onSelectRoute={setSelectedRouteId}
+                        units={units}
                       />
                     </>
                   ) : (
@@ -281,7 +349,7 @@ export function App() {
                 </TabsContent>
 
                 <TabsContent value="checkpoints">
-                  <CheckpointTimeline route={selectedRoute} />
+                  <CheckpointTimeline route={selectedRoute} units={units} />
                 </TabsContent>
 
                 <TabsContent value="rules">
@@ -305,6 +373,7 @@ export function App() {
               forecastHour={forecastHour}
               heatmapMetric={heatmapMetric}
               theme={theme}
+              units={units}
             />
           </div>
 
@@ -317,6 +386,13 @@ export function App() {
           />
         </section>
       </main>
+
+      <UnitSettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        units={units}
+        onChange={setUnits}
+      />
     </div>
   );
 }

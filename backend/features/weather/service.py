@@ -125,7 +125,7 @@ def fetch_hourly_forecasts(coords: list[tuple[float, float]], forecast_days: int
                     params={
                         "latitude": lats,
                         "longitude": lons,
-                        "hourly": "wind_speed_10m,rain,snowfall,temperature_2m",
+                        "hourly": "wind_speed_10m,wind_direction_10m,rain,snowfall,snow_depth,temperature_2m",
                         "wind_speed_unit": "mph",
                         "precipitation_unit": "inch",
                         "temperature_unit": "fahrenheit",
@@ -141,16 +141,21 @@ def fetch_hourly_forecasts(coords: list[tuple[float, float]], forecast_days: int
                     hourly = items[local_i].get("hourly", {}) if local_i < len(items) else {}
                     times = [_parse_iso_utc(t) for t in hourly.get("time", [])]
                     winds = hourly.get("wind_speed_10m", [])
+                    wind_dirs = hourly.get("wind_direction_10m", [])
                     rains = hourly.get("rain", [])
                     snows_cm = hourly.get("snowfall", [])
+                    snow_depths_m = hourly.get("snow_depth", [])
                     temps = hourly.get("temperature_2m", [])
 
                     normalized = {
                         "times": times,
                         "wind_mph": [float(v or 0.0) for v in winds],
+                        "wind_dir_deg": [float(v or 0.0) for v in wind_dirs],
                         "rain_in_hr": [float(v or 0.0) for v in rains],
                         # Open-Meteo snowfall is reported in cm/hr even with precipitation_unit=inch
                         "snow_in_hr": [round(float(v or 0.0) * CM_TO_INCHES, 3) for v in snows_cm],
+                        # Open-Meteo snow_depth is in meters -> convert to inches (1m = 39.3701 in)
+                        "snow_depth_in": [round(float(v or 0.0) * 39.3701, 2) for v in snow_depths_m],
                         "temp_f": [float(v) if v is not None else None for v in temps],
                     }
                     lat, lon = coords[orig_i]
@@ -199,6 +204,7 @@ def sample_weather_at_time(forecast: dict, target_utc: datetime) -> WeatherSampl
         rain_in_hr=round(_lerp(forecast["rain_in_hr"]), 2),
         snow_in_hr=round(_lerp(forecast["snow_in_hr"]), 2),
         temperature_f=temp_val,
+        wind_dir_deg=round(_lerp(forecast.get("wind_dir_deg", [])), 1),
     )
 
 
@@ -221,8 +227,10 @@ def build_heatmap_timeline(
         for fc in forecasts:
             wx = sample_weather_at_time(fc, ts)
             risk = assess_checkpoint_risk(wx, load_weight_lbs)
-            # [wind_mph, rain_in_hr, snow_in_hr, risk_score]
-            values.append([wx.wind_mph, wx.rain_in_hr, wx.snow_in_hr, risk.score])
+            depths = fc.get("snow_depth_in", [])
+            depth_in = depths[min(h, len(depths) - 1)] if depths else 0.0
+            # [wind_mph, rain_in_hr, snow_in_hr, risk_score, wind_dir_deg, snow_depth_in]
+            values.append([wx.wind_mph, wx.rain_in_hr, wx.snow_in_hr, risk.score, wx.wind_dir_deg, depth_in])
         frames.append(
             {
                 "hour_offset": h,

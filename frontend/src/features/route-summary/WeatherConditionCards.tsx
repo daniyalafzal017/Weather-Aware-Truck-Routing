@@ -1,8 +1,10 @@
 import { CloudRain, CloudSnow, Wind } from "lucide-react";
+import { convertPrecip, convertWind, type UnitPreferences } from "@/lib/units";
 import type { RouteOption } from "@/types/trip";
 
 interface WeatherConditionCardsProps {
   route: RouteOption | undefined;
+  units: UnitPreferences;
 }
 
 function getWindStatus(mph: number) {
@@ -29,7 +31,7 @@ function getSnowStatus(inHr: number) {
   return { label: "Low", color: "text-emerald-600 dark:text-emerald-300", bar: "bg-indigo-500" };
 }
 
-export function WeatherConditionCards({ route }: WeatherConditionCardsProps) {
+export function WeatherConditionCards({ route, units }: WeatherConditionCardsProps) {
   if (!route || !route.checkpoints.length) return null;
 
   const peakWind = Math.max(...route.checkpoints.map((c) => c.weather.wind_mph));
@@ -40,12 +42,15 @@ export function WeatherConditionCards({ route }: WeatherConditionCardsProps) {
   const rainSt = getRainStatus(peakRain);
   const snowSt = getSnowStatus(peakSnow);
 
+  const windUnitLabel = units.wind === "kmh" ? "km/h" : "mph";
+  const precipUnitLabel = units.precip === "mm" ? "mm/hr" : "in/hr";
+
   const cards = [
     {
       id: "wind",
       title: "Peak Wind",
-      value: `${peakWind.toFixed(1)}`,
-      unit: "mph",
+      value: `${convertWind(peakWind, units.wind).toFixed(1)}`,
+      unit: windUnitLabel,
       status: windSt,
       pct: Math.min(100, (peakWind / 60) * 100),
       Icon: Wind,
@@ -56,8 +61,8 @@ export function WeatherConditionCards({ route }: WeatherConditionCardsProps) {
     {
       id: "rain",
       title: "Peak Rain",
-      value: `${peakRain.toFixed(2)}`,
-      unit: "in/hr",
+      value: `${convertPrecip(peakRain, units.precip)}`,
+      unit: precipUnitLabel,
       status: rainSt,
       pct: Math.min(100, (peakRain / 1.1) * 100),
       Icon: CloudRain,
@@ -68,8 +73,8 @@ export function WeatherConditionCards({ route }: WeatherConditionCardsProps) {
     {
       id: "snow",
       title: "Peak Snow",
-      value: `${peakSnow.toFixed(2)}`,
-      unit: "in/hr",
+      value: `${convertPrecip(peakSnow, units.precip)}`,
+      unit: precipUnitLabel,
       status: snowSt,
       pct: Math.min(100, (peakSnow / 3.2) * 100),
       Icon: CloudSnow,

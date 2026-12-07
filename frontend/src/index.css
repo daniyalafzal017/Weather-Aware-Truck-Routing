@@ -40,6 +40,10 @@
   background: #141518;
 }
 
+.dark-osm-streets .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(88%) contrast(92%) saturate(75%);
+}
+
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
   background: #ffffff;

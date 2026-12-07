@@ -1,6 +1,7 @@
 import { Award, Clock, Route as RouteIcon, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { RISK_COLORS, ROUTE_PALETTE } from "@/lib/risk";
+import { formatDistance, type UnitPreferences } from "@/lib/units";
 import { cn, formatDuration, formatEta } from "@/lib/utils";
 import type { RouteOption } from "@/types/trip";
 
@@ -8,12 +9,14 @@ interface RouteComparisonListProps {
   routes: RouteOption[];
   selectedRouteId: string | null;
   onSelectRoute: (routeId: string) => void;
+  units: UnitPreferences;
 }
 
 export function RouteComparisonList({
   routes,
   selectedRouteId,
   onSelectRoute,
+  units,
 }: RouteComparisonListProps) {
   if (!routes.length) return null;
 
@@ -78,7 +81,7 @@ export function RouteComparisonList({
                   <RouteIcon className="h-3 w-3" /> Distance
                 </div>
                 <div className="mt-0.5 font-mono font-semibold text-slate-800 dark:text-slate-200">
-                  {route.distance_miles} mi
+                  {formatDistance(route.distance_miles, units.distance)}
                 </div>
               </div>
               <div className="rounded-lg bg-slate-100/90 px-2.5 py-1.5 dark:bg-slate-950/70">

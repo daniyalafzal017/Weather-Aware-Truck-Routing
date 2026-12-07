@@ -1,8 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
-import { Flame, Globe, Layers, Map as MapIcon } from "lucide-react";
+import { CloudSnow, Flame, Globe, Layers, Map as MapIcon } from "lucide-react";
 import { CorridorHeatmapLayer } from "./CorridorHeatmapLayer";
 import { RISK_COLORS, ROUTE_PALETTE } from "@/lib/risk";
+import {
+  formatDistance,
+  formatPrecip,
+  formatTemp,
+  formatWind,
+  type UnitPreferences,
+} from "@/lib/units";
 import { formatEta } from "@/lib/utils";
 import type {
   GeoLocation,
@@ -21,21 +28,15 @@ interface RouteMapProps {
   forecastHour: number;
   heatmapMetric: HeatmapMetric;
   theme: "light" | "dark";
+  units: UnitPreferences;
 }
 
 type MapStyle = "streets" | "satellite";
 
-const MAPTILER_KEY = import.meta.env.VITE_MAPTILER_KEY || "hN9Jo2d1kPGMiDvEFEk2";
-
 const TILE_URLS = {
-  voyager:
-    import.meta.env.VITE_MAP_TILE_URL ||
-    `https://api.maptiler.com/maps/streets-v2/256/{z}/{x}/{y}.png?key=${MAPTILER_KEY}`,
-  darkMatter:
-    import.meta.env.VITE_MAP_DARK_TILE_URL ||
-    `https://api.maptiler.com/maps/streets-v2-dark/256/{z}/{x}/{y}.png?key=${MAPTILER_KEY}`,
-  osmFallback: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-  satellite: `https://api.maptiler.com/maps/hybrid/256/{z}/{x}/{y}.jpg?key=${MAPTILER_KEY}`,
+  osm: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  satellite:
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
 };
 
 export function RouteMap({
@@ -48,16 +49,19 @@ export function RouteMap({
   forecastHour,
   heatmapMetric,
   theme,
+  units,
 }: RouteMapProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const radarLayerRef = useRef<L.TileLayer | null>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
   const checkpointLayerRef = useRef<L.LayerGroup | null>(null);
   const heatmapLayerRef = useRef<CorridorHeatmapLayer | null>(null);
   const lastTripKeyRef = useRef<string>("");
 
   const [showHeatmap, setShowHeatmap] = useState(true);
+  const [showRadar, setShowRadar] = useState(true);
   const [mapStyle, setMapStyle] = useState<MapStyle>("streets");
 
   // Initialize Leaflet map once
@@ -74,10 +78,8 @@ export function RouteMap({
 
     L.control.zoom({ position: "topright" }).addTo(map);
 
-    const initialUrl =
-      theme === "dark" ? TILE_URLS.darkMatter : TILE_URLS.voyager;
-    const tileLayer = L.tileLayer(initialUrl, {
-      attribution: "&copy; OpenStreetMap &copy; CARTO",
+    const tileLayer = L.tileLayer(TILE_URLS.osm, {
+      attribution: "&copy; OpenStreetMap contributors",
       maxZoom: 19,
     }).addTo(map);
 
@@ -119,26 +121,16 @@ export function RouteMap({
       map.removeLayer(tileLayerRef.current);
     }
 
-    const url =
-      mapStyle === "satellite"
-        ? TILE_URLS.satellite
-        : theme === "dark"
-          ? TILE_URLS.darkMatter
-          : TILE_URLS.voyager;
+    const url = mapStyle === "satellite" ? TILE_URLS.satellite : TILE_URLS.osm;
 
     const attribution =
       mapStyle === "satellite"
         ? "Tiles &copy; Esri"
-        : "&copy; OpenStreetMap &copy; CARTO";
+        : "&copy; OpenStreetMap contributors";
 
     const nextLayer = L.tileLayer(url, {
       attribution,
       maxZoom: 19,
-    });
-    nextLayer.on("tileerror", () => {
-      if (url !== TILE_URLS.osmFallback) {
-        nextLayer.setUrl(TILE_URLS.osmFallback);
-      }
     });
     nextLayer.addTo(map);
     nextLayer.bringToBack();
@@ -186,9 +178,10 @@ export function RouteMap({
 
       poly.on("click", () => onSelectRoute(route.route_id));
       poly.bindTooltip(
-        `<div class="text-xs font-medium">${route.name}<br/>${route.distance_miles} mi • ${Math.round(
-          route.duration_minutes,
-        )} min</div>`,
+        `<div class="text-xs font-medium">${route.name}<br/>${formatDistance(
+          route.distance_miles,
+          units.distance,
+        )} • ${Math.round(route.duration_minutes)} min</div>`,
         { sticky: true },
       );
       poly.addTo(routeGroup);
@@ -207,19 +200,19 @@ export function RouteMap({
 
           const mutedText = theme === "dark" ? "#94a3b8" : "#64748b";
           const popupHtml = `
-            <div style="min-width:205px;font-size:12px;line-height:1.45;">
+            <div style="min-width:215px;font-size:12px;line-height:1.45;">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                <strong>Mile ${cp.distance_miles}</strong>
+                <strong>${formatDistance(cp.distance_miles, units.distance)}</strong>
                 <span style="padding:1px 7px;border-radius:999px;font-weight:600;font-size:11px;background:${color}22;color:${color};border:1px solid ${color}55;">
                   ${cp.risk.label}
                 </span>
               </div>
               <div style="color:${mutedText};margin-bottom:6px;">ETA: ${formatEta(cp.eta)}</div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-family:monospace;font-size:11px;">
-                <div>Wind: <b>${cp.weather.wind_mph} mph</b></div>
-                <div>Rain: <b>${cp.weather.rain_in_hr} in/hr</b></div>
-                <div>Snow: <b>${cp.weather.snow_in_hr} in/hr</b></div>
-                <div>Temp: <b>${cp.weather.temperature_f ?? "—"}°F</b></div>
+                <div>Wind: <b>${formatWind(cp.weather.wind_mph, units.wind)}</b></div>
+                <div>Rain: <b>${formatPrecip(cp.weather.rain_in_hr, units.precip)}</b></div>
+                <div>Snow: <b>${formatPrecip(cp.weather.snow_in_hr, units.precip)}</b></div>
+                <div>Temp: <b>${formatTemp(cp.weather.temperature_f, units.temp)}</b></div>
               </div>
               ${
                 cp.risk.load_escalated
@@ -274,6 +267,7 @@ export function RouteMap({
     onSelectRoute,
     theme,
     mapStyle,
+    units,
   ]);
 
   // Update 0-48h heatmap layer smoothly without touching routes
@@ -286,8 +280,57 @@ export function RouteMap({
     );
   }, [heatmap, forecastHour, heatmapMetric, showHeatmap]);
 
+  // Live global Rain/Snow Radar overlay via free RainViewer API (no API key)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (!showRadar) {
+      if (radarLayerRef.current) {
+        map.removeLayer(radarLayerRef.current);
+        radarLayerRef.current = null;
+      }
+      return;
+    }
+
+    let cancelled = false;
+    fetch("https://api.rainviewer.com/public/weather-maps.json")
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled || !mapRef.current) return;
+        const past = data?.radar?.past;
+        const latest = Array.isArray(past) && past.length ? past[past.length - 1] : null;
+        if (!data?.host || !latest?.path) return;
+
+        if (radarLayerRef.current) {
+          mapRef.current.removeLayer(radarLayerRef.current);
+        }
+        // Color scheme 2 (Universal Blue) with smooth=1 & snow=1 highlights live snow + rain
+        const radarUrl = `${data.host}${latest.path}/256/{z}/{x}/{y}/2/1_1.png`;
+        const radar = L.tileLayer(radarUrl, {
+          opacity: 0.52,
+          zIndex: 250,
+          maxNativeZoom: 7,
+          maxZoom: 19,
+        });
+        radar.addTo(mapRef.current);
+        radarLayerRef.current = radar;
+      })
+      .catch(() => {
+        // Ignore transient radar fetch failures
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [showRadar]);
+
   return (
-    <div className="relative h-[420px] sm:h-[480px] lg:h-full w-full overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-100 shadow-sm dark:border-neutral-800/90 dark:bg-[#141518]">
+    <div
+      className={`relative h-[420px] sm:h-[480px] lg:h-full w-full overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-100 shadow-sm dark:border-neutral-800/90 dark:bg-[#141518] ${
+        theme === "dark" && mapStyle === "streets" ? "dark-osm-streets" : ""
+      }`}
+    >
       <div
         ref={mapContainerRef}
         className="h-[420px] sm:h-[480px] lg:h-full w-full"
@@ -333,6 +376,19 @@ export function RouteMap({
         >
           <Flame className="h-3.5 w-3.5" />
           Heatmap {showHeatmap ? "On" : "Off"}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowRadar((v) => !v)}
+          className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold shadow-md backdrop-blur-md transition-all cursor-pointer ${
+            showRadar
+              ? "border-sky-500/50 bg-white/95 text-sky-600 dark:border-sky-500/40 dark:bg-[#1a1b1f]/90 dark:text-sky-400"
+              : "border-neutral-200 bg-white/90 text-neutral-600 hover:text-neutral-900 dark:border-neutral-700/80 dark:bg-[#1a1b1f]/80 dark:text-neutral-400 dark:hover:text-neutral-200"
+          }`}
+        >
+          <CloudSnow className="h-3.5 w-3.5" />
+          Live Radar {showRadar ? "On" : "Off"}
         </button>
       </div>
 

@@ -28,6 +28,7 @@ class WeatherSample:
     rain_in_hr: float
     snow_in_hr: float
     temperature_f: float | None = None
+    wind_dir_deg: float = 0.0
 
 
 @dataclass(frozen=True)

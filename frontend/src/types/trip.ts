@@ -60,8 +60,8 @@ export interface RouteOption {
 export interface HeatmapFrame {
   hour_offset: number;
   timestamp: string;
-  /** [wind_mph, rain_in_hr, snow_in_hr, risk_score] per point */
-  values: [number, number, number, number][];
+  /** [wind_mph, rain_in_hr, snow_in_hr, risk_score, wind_dir_deg?, snow_depth_in?] per point */
+  values: [number, number, number, number, number?, number?][];
 }
 
 export interface HeatmapData {
