@@ -1,4 +1,4 @@
-import { Award, Clock, Route as RouteIcon, ShieldAlert } from "lucide-react";
+import { Award, CheckCircle2, Clock, Route as RouteIcon, ShieldAlert, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { RISK_COLORS, ROUTE_PALETTE } from "@/lib/risk";
 import { formatDistance, type UnitPreferences } from "@/lib/units";
@@ -117,7 +117,23 @@ export function RouteComparisonList({
                 ))}
               </div>
               <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                <span>ETA: {formatEta(route.estimated_arrival)}</span>
+                <span
+                  className={`inline-flex items-center gap-1 font-semibold ${
+                    s.no_travel_miles === 0
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-red-600 dark:text-red-400"
+                  }`}
+                >
+                  {s.no_travel_miles === 0 ? (
+                    <>
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Can Travel
+                    </>
+                  ) : (
+                    <>
+                      <XCircle className="h-3.5 w-3.5" /> No Travel
+                    </>
+                  )}
+                </span>
                 <span className="font-mono">
                   Avg Risk: <b className="text-slate-800 dark:text-slate-200">{s.average_risk.toFixed(2)}</b>
                 </span>

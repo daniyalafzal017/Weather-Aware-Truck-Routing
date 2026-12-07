@@ -1,5 +1,6 @@
 """Geocoding and location autocomplete using Photon with Nominatim fallback."""
 
+from concurrent.futures import ThreadPoolExecutor
 import re
 from dataclasses import asdict, dataclass
 
@@ -7,6 +8,7 @@ import httpx
 from django.core.cache import cache
 
 PHOTON_URL = "https://photon.komoot.io/api/"
+PHOTON_REVERSE_URL = "https://photon.komoot.io/reverse"
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 USER_AGENT = "WeatherAwareTruckRouting/1.0"
 
@@ -113,3 +115,39 @@ def resolve_location(value: str | dict) -> GeoLocation:
         raise ValueError(f"Could not geocode location: '{query}'")
     top = matches[0]
     return GeoLocation(label=top["label"], lat=top["lat"], lon=top["lon"])
+
+
+def reverse_geocode_point(lat: float, lon: float) -> str:
+    """Return a concise city/state/road name for a coordinate, cached by ~0.1 deg."""
+    cache_key = f"geocode:rev:{lat:.1f},{lon:.1f}"
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return cached
+
+    label = f"{lat:.2f}, {lon:.2f}"
+    try:
+        with httpx.Client(timeout=3.5, headers={"User-Agent": USER_AGENT}) as client:
+            resp = client.get(PHOTON_REVERSE_URL, params={"lat": lat, "lon": lon, "lang": "en"})
+            resp.raise_for_status()
+            feats = resp.json().get("features", [])
+            if feats:
+                props = feats[0].get("properties", {})
+                city = props.get("city") or props.get("town") or props.get("village") or props.get("county")
+                state = props.get("state")
+                name = props.get("name")
+                parts = [p for p in (city or name, state) if p]
+                if parts:
+                    label = ", ".join(dict.fromkeys(parts))
+    except Exception:
+        pass
+
+    cache.set(cache_key, label, timeout=86400)
+    return label
+
+
+def reverse_geocode_batch(coords: list[tuple[float, float]]) -> list[str]:
+    """Resolve human-readable stop names for a list of (lat, lon) points in parallel."""
+    if not coords:
+        return []
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        return list(pool.map(lambda c: reverse_geocode_point(c[0], c[1]), coords))

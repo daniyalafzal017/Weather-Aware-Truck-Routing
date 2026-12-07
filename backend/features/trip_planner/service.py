@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta
 
 from core.geo import build_corridor_grid, sample_route_checkpoints
-from features.geocoding.service import resolve_location
+from features.geocoding.service import resolve_location, reverse_geocode_batch
 from features.risk_engine.recommender import rank_routes, summarize_route_risk
 from features.risk_engine.rules import assess_checkpoint_risk
 from features.routing.service import fetch_three_routes
@@ -125,6 +125,14 @@ def analyze_trip(
     )
 
     recommended = next((r for r in ranked_routes if r.get("is_recommended")), ranked_routes[0])
+
+    # Populate human-readable stop names for checkpoints on all routes (cached & parallel)
+    for route in ranked_routes:
+        cps = route.get("checkpoints", [])
+        if cps:
+            names = reverse_geocode_batch([(cp["lat"], cp["lon"]) for cp in cps])
+            for cp, name in zip(cps, names):
+                cp["location_name"] = name
 
     # Fetch live current weather conditions at Origin, Route Midpoint, and Destination
     rec_coords = recommended.get("geometry") or []

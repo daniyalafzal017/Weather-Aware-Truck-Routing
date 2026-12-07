@@ -25,6 +25,7 @@ export interface Checkpoint {
   index: number;
   lat: number;
   lon: number;
+  location_name?: string;
   distance_miles: number;
   eta: string;
   eta_offset_minutes: number;

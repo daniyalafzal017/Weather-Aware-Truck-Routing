@@ -32,13 +32,20 @@ export function CheckpointTimeline({ route, units }: CheckpointTimelineProps) {
             className="rounded-xl border border-slate-200 bg-white/80 p-3 text-xs shadow-xs transition-all hover:border-slate-300 dark:border-slate-800/80 dark:bg-slate-950/60 dark:hover:border-slate-700"
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono font-semibold text-slate-800 dark:bg-slate-800 dark:text-slate-200">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 font-mono font-semibold text-slate-800 dark:bg-slate-800 dark:text-slate-200">
                   {distLabel} {convertDistance(cp.distance_miles, units.distance)}
                 </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {formatEta(cp.eta)}
-                </span>
+                <div className="min-w-0">
+                  {cp.location_name && (
+                    <div className="truncate font-semibold text-slate-900 dark:text-white">
+                      {cp.location_name}
+                    </div>
+                  )}
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {formatEta(cp.eta)}
+                  </div>
+                </div>
               </div>
               <Badge className={riskStyle.badge}>{cp.risk.label}</Badge>
             </div>
