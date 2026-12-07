@@ -58,7 +58,8 @@ export function RouteMap({
     });
     L.control.zoom({ position: "topright" }).addTo(map);
 
-    tileLayerRef.current = L.tileLayer(TILE_URLS.osm, { maxZoom: 19 }).addTo(map);
+    const initialUrl = theme === "dark" ? TILE_URLS.dark : TILE_URLS.light;
+    tileLayerRef.current = L.tileLayer(initialUrl, { maxZoom: 19 }).addTo(map);
     heatmapLayerRef.current = new CorridorHeatmapLayer().addTo(map);
     routeLayerRef.current = L.layerGroup().addTo(map);
     checkpointLayerRef.current = L.layerGroup().addTo(map);
@@ -82,8 +83,21 @@ export function RouteMap({
     if (!map) return;
     if (tileLayerRef.current) map.removeLayer(tileLayerRef.current);
 
-    const url = mapStyle === "satellite" ? TILE_URLS.satellite : TILE_URLS.osm;
-    const nextLayer = L.tileLayer(url, { maxZoom: 19 }).addTo(map);
+    const url =
+      mapStyle === "satellite"
+        ? TILE_URLS.satellite
+        : theme === "dark"
+          ? TILE_URLS.dark
+          : TILE_URLS.light;
+    const fallbackUrl = theme === "dark" ? TILE_URLS.fallbackDark : TILE_URLS.fallbackLight;
+
+    const nextLayer = L.tileLayer(url, { maxZoom: 19 });
+    nextLayer.on("tileerror", () => {
+      if (url !== fallbackUrl) {
+        nextLayer.setUrl(fallbackUrl);
+      }
+    });
+    nextLayer.addTo(map);
     nextLayer.bringToBack();
     tileLayerRef.current = nextLayer;
   }, [theme, mapStyle]);
@@ -205,11 +219,7 @@ export function RouteMap({
   }, [showRadar]);
 
   return (
-    <div
-      className={`relative h-[420px] sm:h-[480px] lg:h-full w-full overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-100 shadow-sm dark:border-neutral-800/90 dark:bg-[#141518] ${
-        theme === "dark" && mapStyle === "streets" ? "dark-osm-streets" : ""
-      }`}
-    >
+    <div className="relative h-[420px] sm:h-[480px] lg:h-full w-full overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-100 shadow-sm dark:border-neutral-800/90 dark:bg-[#141518]">
       <div ref={mapContainerRef} className="h-[420px] sm:h-[480px] lg:h-full w-full" />
       <MapControls
         mapStyle={mapStyle}
